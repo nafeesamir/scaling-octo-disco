@@ -1,58 +1,37 @@
-import ccxt
+
 import pandas as pd
+import matplotlib.pyplot as plt
+import ccxt
 import mplfinance as mpf
 
-print('this is the list of different exchanges you could access:\n')
-print(ccxt.exchanges)
-    
-exchange = input('Enter the ccxt exchange you would like to use: ')
-
-while exchange not in ccxt.exchanges:
-    exchange = input(f'{exchange} not a ccxt exchange\ntry again: ')
-
-print(f'here are the symbols in {exchange}')
-exchange = getattr(ccxt,exchange)()
-exchange.load_markets()
-print(exchange.symbols)
-symbol = input('Enter the symbol you would like to view:')
-
-start = input("Enter the date you would like the data points to start from: ") 
-end = input("Enter the date you would like the data points to end at (or enter T for today's date): ")
-timeframe = input('Enter the timeframe you would like each candle to be: ')
-
-if 'T' in end:
-    end = exchange.milliseconds()
-else:
-    end = exchange.parse8601(end+'T00:00:00Z')
-start_ms = exchange.parse8601(start+"T00:00:00Z")
-timeframe_ms = exchange.parse_timeframe(timeframe)*1000
-limit = (end - start_ms)//timeframe_ms
-
-date_start = pd.to_datetime((start_ms), unit = 'ms')
-date_end = pd.to_datetime((end), unit = 'ms')
-print(f'from {date_start} to {date_end}:')
+#retrieve real data from a URL (JSON API or downloadable CSV). - not really retrieved from a library but my coin.py can also make the csv file so
+exchange = ccxt.binance()
+symbol ='BTCUSDT'
 all_bars=[]
-while start_ms<end:
-    bars = exchange.fetch_ohlcv(symbol,timeframe = timeframe,since =start_ms, limit =limit)
+since = exchange.parse8601(input('enter date: (Ex. YYYY-MM-DD)\n')+'T00:00:00Z')
+timeframe = input('timeframe: 1s,1m,3m,5m,15m,30m,1h,2h,4h,6h,8h,12h,1d,3d,1w,1M\n')
+
+
+while True:
+    bars=exchange.fetch_ohlcv(symbol,timeframe=timeframe,since=since,limit=1000)
     if not bars:
         break
-    all_bars+=[b for b in bars if b[0]<end]
-    start_ms = bars[-1][0]+1
-    
-    
-
-
+    all_bars+=bars
+    since = bars[-1][0]+1
+#Extract and clean the data you need with Python.
 df =pd.DataFrame(all_bars, columns =['timestamp','open','high','low','close','volume'])
+
 df['timestamp'] = pd.to_datetime(df['timestamp'],unit = 'ms') 
+df['avg b/highlow'] = (df['high']+df['low'])/2
 df = df.set_index('timestamp')
+
 
 pd.set_option('display.max_rows', None)  
 pd.set_option('display.max_columns', None)
-
 print(df)
-
-df['avg b/highlow'] = (df['high']+df['low'])/2
 additional_plots = mpf.make_addplot(df['avg b/highlow'], color = 'black')
 
 mpf.plot(df,type='candle',volume = True, mav=(7),title = 'BTCUSDT', style = 'tradingview',addplot=additional_plots)
 mpf.show()
+
+#plots a gajillion things
